@@ -6,6 +6,7 @@ Let positive weights sum to one and select each coordinate independently with pr
 |---|---|
 | All weights in dimensions at most sixteen, throughout $0\le p\le1/3$ | Integer certificate with 253,218 leaves |
 | All dimensions if every winning set has a winning subset of at most six coordinates, on $1/4\le p\le1/3$ | [Certificate proof on the first eighteen coordinates](weighted_bernoulli_prefix.md), with 83,187 leaves |
+| All dimensions and biases $0\le p\le1/3$ if all but at most three weights are equal | [Proof](weighted_bernoulli_three_exceptions.md) using Gaussian approximation and 21,120 rational boxes |
 | All dimensions and biases $0\le p\le1/3$ if all but at most two weights are equal | [Proof](weighted_bernoulli_two_exceptions.md) using two published probability bounds and 46,451 exact finite cases |
 | All weights with $\sum_i w_i^3/(\sum_i w_i^2)^{3/2}\le1/4$, on $1/4\le p\le1/3$ | [Berry–Esseen estimate and constants](weighted_bernoulli_two_exceptions.md#many-ordinary-coordinates-and-small-exceptional-weights) |
 | Strict exceedance at every positive $p\le1/3$ if some $a=w_i$ satisfies $(1-p)\sum_{j\ne i}w_j^2\le(1-2p)^3a^2$ | Lean theorem `WeightedBernoulli.Tilt.strict_of_coordinate` |
@@ -19,6 +20,7 @@ The Python verifiers use only the standard library and evaluate all inequalities
 python3 weighted_bernoulli_certificate.py
 python3 weighted_bernoulli_prefix_certificate.py
 python3 weighted_bernoulli_two_exceptions.py
+python3 weighted_bernoulli_three_exceptions.py
 ```
 
 The compressed full-dimensional certificate has SHA-256 digest `90180afb0e06bbd1fd61abf99f127ba58a023231ee55e7e654deee0598b5c736`. The compressed six-coordinate witness certificate has digest `de72bdd983e36d8db91a2bd654aa49661f5412b44cba6d4d9021d6bc976723f9`.
