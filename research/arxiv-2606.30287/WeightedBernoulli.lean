@@ -3014,4 +3014,58 @@ theorem rank_four_reduction
     · simpa only [y,decide_eq_true_eq,← Finset.sum_filter,filter] using parts.2
   · exact reciprocal 3 (by decide) m w ht
 
+
+/-- Splitting one Bernoulli coordinate into two independent coordinates
+preserves the lower bound if the two probabilities with exactly one selected
+sum to at least one. The merged lower bound supplies the two extreme terms. -/
+theorem split_of_middle_sum {m : ℕ} (w : Fin m → ℝ) (a b p : ℝ)
+    (hp : 0 ≤ p) (hq : p ≤ 1/2)
+    (merged : p ≤ probAboveMean (m+1) (Fin.cons (a+b) w) p)
+    (middle : 1 ≤ tailAt p w (p-a) + tailAt p w (p-b)) :
+    p ≤ probAboveMean (m+2) (Fin.cons a (Fin.cons b w)) p := by
+  rw [target_tail, tailAt_split] at merged ⊢
+  simp only [Fin.cons_succ, Fin.cons_zero] at merged ⊢
+  rw [tailAt_split,tailAt_split]
+  simp only [Fin.cons_succ, Fin.cons_zero,sub_sub]
+  have gain : 0 ≤ (1-p)*(1-2*p)*tailAt p w p :=
+    mul_nonneg (mul_nonneg (by linarith) (by linarith)) (tailAt_nonneg w hp (by linarith) p)
+  nlinarith only [gain,mul_le_mul_of_nonneg_left merged hp,
+    mul_le_mul_of_nonneg_left middle (mul_nonneg hp (show 0 ≤ 1-p by linarith))]
+
+/-- In a dimension-minimal counterexample, every pair violates the displayed
+second-moment bound. This criterion also applies to pairs that miss the quota. -/
+theorem split_of_pair_moment {m : ℕ} (a b p : ℝ) (w : Fin m → ℝ)
+    (hp : 0 ≤ p) (hp₁ : p ≤ 1/3) (htotal : a+b+(∑ i, w i) = 1) (hab : 0 < a+b)
+    (hspread : p*(1-p)*((a+b)^2+∑ i, (w i)^2) ≤ a*b)
+    (merged : p ≤ probAboveMean (m+1) (Fin.cons (a+b) w) p) :
+    p ≤ probAboveMean (m+2) (Fin.cons a (Fin.cons b w)) p := by
+  classical
+  let Q (t : ℝ) : ℝ := average p (fun x => if t ≤ load w x then 1 else 0)
+  have hp' : p ≤ 1 := by linarith
+  obtain ⟨hmean,hvar⟩ := moments m w p
+  have hs : 0 < (a-p*(a+b))+(b-p*(a+b)) := by
+    nlinarith only [mul_pos (show 0 < 1-2*p by linarith) hab]
+  have hvs : 0 ≤ p*(1-p)*∑ i, (w i)^2 := (mul_nonneg (mul_nonneg hp (sub_nonneg.mpr hp'))
+    (Finset.sum_nonneg (fun i _ => sq_nonneg _)))
+  have hprod : 0 ≤ (a-p*(a+b))*(b-p*(a+b)) := by nlinarith only [hvs,hspread]
+  have ha : 0 ≤ a-p*(a+b) := by
+    by_contra! hn
+    exact (not_lt_of_ge hprod) (mul_neg_of_neg_of_pos hn (by linarith))
+  have hb : 0 ≤ b-p*(a+b) := by
+    by_contra! hn
+    exact (not_lt_of_ge hprod) (mul_neg_of_pos_of_neg (by linarith) hn)
+  have hh := paired_tails p hp hp' (centered w p) hmean (a-p*(a+b)) (b-p*(a+b)) ha hb hs
+    (by rw [hvar]; nlinarith only [hspread])
+  have eq_tail (c : ℝ) : average p (fun x => if -(c-p*(a+b)) ≤ centered w p x then 1 else 0) =
+      Q (p-c) := by
+    apply avg_ext
+    intro x
+    have heq : -(c-p*(a+b)) ≤ centered w p x ↔ p-c ≤ load w x := by
+      unfold centered
+      rw [show (∑ i, w i) = 1-(a+b) by linarith]
+      constructor <;> intro h <;> linarith
+    simp only [heq]
+  rw [eq_tail, eq_tail] at hh
+  exact split_of_middle_sum w a b p hp (by linarith) merged hh
+
 end WeightedBernoulli.Threshold
