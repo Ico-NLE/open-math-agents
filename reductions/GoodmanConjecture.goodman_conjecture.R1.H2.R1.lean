@@ -5,8 +5,9 @@ import OMAReductions.R_GoodmanConjecture_goodman_conjecture_R1
 
 The first question asks whether arbitrarily long Taylor sections preserve
 exact valence on disks with radii sufficiently close to one from below.
-The second question involves only complex polynomials, with no restriction
-on their degree. The penultimate coefficient of a polynomial of degree `p + 2` is bounded
+The second question involves only complex polynomials of degree at least three above
+the valence. For bivalent quintics only the third coefficient with larger first than second
+coefficient modulus remains. The penultimate coefficient of a polynomial of degree `p + 2` is bounded
 using two exterior roots of a regular fiber. Dilation preserves the first coefficients up to explicit
 powers of the radius. Letting the radius tend to one gives the desired bound.
 -/
@@ -28,6 +29,7 @@ def H1 : Prop :=
 `P(z) = w` in the disk for every `w`. Only degrees above `p + 2` can contribute an unresolved case. -/
 def H2 : Prop :=
   ∀ (P : Polynomial ℂ) (p n : ℕ), 2 ≤ p → p < n → p + 3 ≤ P.natDegree → n ≤ P.natDegree →
+    (p = 2 → P.natDegree = 5 → n = 3 ∧ ‖P.coeff 2‖ < ‖P.coeff 1‖) →
     P.coeff 0 = 0 →
     (∀ w : ℂ, {z ∈ Metric.ball (0 : ℂ) 1 | P.eval z = w}.encard ≤ p) →
     (∃ w : ℂ, {z ∈ Metric.ball (0 : ℂ) 1 | P.eval z = w}.encard = p) →
@@ -93,19 +95,19 @@ lemma leading_le_sum (P : Polynomial ℂ) (p : ℕ) (hd : p < P.natDegree)
     ← (IsAlgClosed.splits Q).natDegree_eq_card_roots, hdeg] at hc
   exact hd.not_ge (by exact_mod_cast hc)
 
-/-- A small shift away from the finite set of critical values has simple roots.
-At least two of these lie outside the open disk. -/
-lemma exterior_pair_eventually (P : Polynomial ℂ) (p : ℕ) (hd : P.natDegree = p + 2)
+/-- A regular nearby fiber has at least degree minus valence distinct exterior roots. -/
+lemma exterior_roots_eventually (P : Polynomial ℂ) (p : ℕ) (hd : p < P.natDegree)
     (hv : ∀ w : ℂ, {z ∈ Metric.ball (0 : ℂ) 1 | P.eval z = w}.encard ≤ p) :
-    ∀ᶠ w : ℂ in 𝓝[≠] 0, ∃ x y : ℂ, x ≠ y ∧ 1 ≤ ‖x‖ ∧ 1 ≤ ‖y‖ ∧ P.eval x = w ∧ P.eval y = w := by
+    ∀ᶠ w : ℂ in 𝓝[≠] 0, ∃ outside : Finset ℂ, P.natDegree - p ≤ outside.card ∧
+      ∀ u ∈ outside, 1 ≤ ‖u‖ ∧ P.eval u = w := by
   classical
   let critical := P.derivative.roots.toFinset.image P.eval
   have avoid : ∀ᶠ w : ℂ in 𝓝[≠] 0, w ∉ critical :=
     (nhdsNE_le_cofinite 0) critical.finite_toSet.compl_mem_cofinite
   filter_upwards [avoid] with w hw
   let Q := P - C w
-  have hdeg : Q.natDegree = p + 2 := natDegree_sub_C.trans hd
-  have hQ : Q ≠ 0 := by intro h; simp [h] at hdeg
+  have hdeg : Q.natDegree = P.natDegree := natDegree_sub_C
+  have hQ : Q ≠ 0 := by intro h; simp [h] at hdeg; omega
   have hD : P.derivative ≠ 0 := derivative_ne_zero.mpr (by omega)
   have simple : Q.roots.Nodup := by
     apply Multiset.nodup_iff_count_le_one.mpr
@@ -117,7 +119,7 @@ lemma exterior_pair_eventually (P : Polynomial ℂ) (p : ℕ) (hd : P.natDegree 
     have hdz : P.derivative.IsRoot z := by simpa [Q] using hc
     exact hw (Finset.mem_image.mpr ⟨z, Multiset.mem_toFinset.mpr ((mem_roots hD).mpr hdz), he⟩)
   let roots := Q.roots.toFinset
-  have total : roots.card = p + 2 := by
+  have total : roots.card = P.natDegree := by
     rw [show roots = Q.roots.toFinset from rfl, Multiset.toFinset_card_of_nodup simple,
       ← (IsAlgClosed.splits Q).natDegree_eq_card_roots, hdeg]
   have heval {z : ℂ} (hz : z ∈ roots) : P.eval z = w := by
@@ -131,11 +133,17 @@ lemma exterior_pair_eventually (P : Polynomial ℂ) (p : ℕ) (hd : P.natDegree 
     have hc := (Set.encard_le_encard hsub).trans (hv w)
     exact_mod_cast hc
   have hcard := Finset.card_filter_add_card_filter_not (s := roots) (fun z => ‖z‖ < 1)
-  have hout : 1 < (roots.filter fun z => ¬ ‖z‖ < 1).card := by omega
-  obtain ⟨x, hx, y, hy, hxy⟩ := Finset.one_lt_card.mp hout
-  obtain ⟨hxr, hxn⟩ := Finset.mem_filter.mp hx
-  obtain ⟨hyr, hyn⟩ := Finset.mem_filter.mp hy
-  exact ⟨x, y, hxy, le_of_not_gt hxn, le_of_not_gt hyn, heval hxr, heval hyr⟩
+  refine ⟨roots.filter (fun z => ¬ ‖z‖ < 1), by omega, ?_⟩
+  intro u hu
+  exact ⟨le_of_not_gt (Finset.mem_filter.mp hu).2, heval (Finset.mem_filter.mp hu).1⟩
+
+lemma exterior_pair_eventually (P : Polynomial ℂ) (p : ℕ) (hd : P.natDegree = p + 2)
+    (hv : ∀ w : ℂ, {z ∈ Metric.ball (0 : ℂ) 1 | P.eval z = w}.encard ≤ p) :
+    ∀ᶠ w : ℂ in 𝓝[≠] 0, ∃ x y : ℂ, x ≠ y ∧ 1 ≤ ‖x‖ ∧ 1 ≤ ‖y‖ ∧ P.eval x = w ∧ P.eval y = w := by
+  filter_upwards [exterior_roots_eventually P p (by omega) hv] with w hw
+  obtain ⟨outside, hc, hout⟩ := hw
+  obtain ⟨x, hx, y, hy, hxy⟩ := Finset.one_lt_card.mp (show 1 < outside.card by omega)
+  exact ⟨x, y, hxy, (hout x hx).1, (hout y hy).1, (hout x hx).2, (hout y hy).2⟩
 
 lemma reciprocal_root_eq (Q : Polynomial ℂ) {p : ℕ} (hd : Q.natDegree = p + 2)
     {z : ℂ} (hz : Q.eval z = 0) (hn : z ≠ 0) :
@@ -351,6 +359,127 @@ lemma polynomial_bound_of_degree (P : Polynomial ℂ) (p n : ℕ) (hp : 2 ≤ p)
     have hsq : 0 ≤ (n : ℝ)^2 - k^2 := sub_nonneg.mpr (by gcongr)
     positivity
 
+lemma exterior_triple (P : Polynomial ℂ) (hd : P.natDegree = 5)
+    (hv : ∀ w : ℂ, {z ∈ Metric.ball (0 : ℂ) 1 | P.eval z = w}.encard ≤ 2) :
+    ∀ᶠ w : ℂ in 𝓝[≠] 0, ∃ x y t : ℂ, x ≠ y ∧ x ≠ t ∧ y ≠ t ∧
+      1 ≤ ‖x‖ ∧ 1 ≤ ‖y‖ ∧ 1 ≤ ‖t‖ ∧ P.eval x = w ∧ P.eval y = w ∧ P.eval t = w := by
+  filter_upwards [exterior_roots_eventually P 2 (by omega) (by exact_mod_cast hv)] with w hw
+  obtain ⟨outside, hsize, hh⟩ := hw
+  have hc : 2 < outside.card := by omega
+  obtain ⟨x, hx⟩ := Finset.card_pos.mp (by omega : 0 < outside.card)
+  have hcard' : 1 < (outside.erase x).card := by rw [Finset.card_erase_of_mem hx]; omega
+  obtain ⟨y, hy, t, ht, hyt⟩ := Finset.one_lt_card.mp hcard'
+  obtain ⟨hyx, hy⟩ := Finset.mem_erase.mp hy
+  obtain ⟨htx, ht⟩ := Finset.mem_erase.mp ht
+  exact ⟨x,y,t,hyx.symm,htx.symm,hyt,(hh x hx).1,(hh y hy).1,(hh t ht).1,
+    (hh x hx).2,(hh y hy).2,(hh t ht).2⟩
+
+private lemma mul_le_unit {x y : ℂ} (hx : ‖x‖ ≤ 1) (hy : ‖y‖ ≤ 1) : ‖x*y‖ ≤ 1 := by
+  rw [norm_mul]
+  exact mul_le_one₀ hx (norm_nonneg _) hy
+
+private lemma bound_add {x y : ℂ} {a b : ℝ} (hx : ‖x‖ ≤ a) (hy : ‖y‖ ≤ b) :
+    ‖x+y‖ ≤ a+b := (norm_add_le _ _).trans (add_le_add hx hy)
+
+/-- The second divided difference at three distinct reciprocal roots bounds the cubic coefficient. -/
+lemma third_of_roots (Q : Polynomial ℂ) (hd : Q.natDegree = 5) {x y t : ℂ}
+    (hxy : x ≠ y) (hxt : x ≠ t) (hyt : y ≠ t)
+    (hx : 1 ≤ ‖x‖) (hy : 1 ≤ ‖y‖) (ht : 1 ≤ ‖t‖)
+    (hxr : Q.eval x = 0) (hyr : Q.eval y = 0) (htr : Q.eval t = 0) :
+    ‖Q.coeff 3‖ ≤ 10*‖Q.coeff 0‖ + 6*‖Q.coeff 1‖ + 3*‖Q.coeff 2‖ := by
+  let s := x⁻¹
+  let u := y⁻¹
+  let v := t⁻¹
+  have hs : ‖s‖ ≤ 1 := by simpa [s] using inv_le_one_of_one_le₀ hx
+  have hu : ‖u‖ ≤ 1 := by simpa [u] using inv_le_one_of_one_le₀ hy
+  have hv : ‖v‖ ≤ 1 := by simpa [v] using inv_le_one_of_one_le₀ ht
+  let A (z : ℂ) := Q.coeff 0*z^5 + Q.coeff 1*z^4 + Q.coeff 2*z^3 +
+    Q.coeff 3*z^2 + Q.coeff 4*z + Q.coeff 5
+  have ev (z : ℂ) (hz : 1 ≤ ‖z‖) (hr : Q.eval z = 0) : A z⁻¹ = 0 := by
+    have hz0 : z ≠ 0 := by rintro rfl; norm_num at hz
+    simpa [A, Finset.sum_range_succ] using reciprocal_root_eq (p := 3) Q hd hr hz0
+  let H (k : ℕ) : ℂ := ∑ i ∈ range (k+1), ∑ j ∈ range (k+1-i),
+    s^i * u^j * v^(k-i-j)
+  have boundH (k : ℕ) : ‖H k‖ ≤ ∑ i ∈ range (k+1), ((k+1-i : ℕ) : ℝ) := by
+    apply (norm_sum_le _ _).trans
+    apply Finset.sum_le_sum
+    intro i _
+    apply (norm_sum_le _ _).trans
+    calc _ ≤ ∑ _j ∈ range (k+1-i), (1 : ℝ) := by
+           apply Finset.sum_le_sum
+           intro j _
+           apply mul_le_unit
+           · apply mul_le_unit <;> rw [norm_pow]
+             · exact pow_le_one₀ (norm_nonneg _) hs
+             · exact pow_le_one₀ (norm_nonneg _) hu
+           · rw [norm_pow]; exact pow_le_one₀ (norm_nonneg _) hv
+         _ = _ := by simp
+  have b1 : ‖H 1‖ ≤ 3 := by
+    have hb := boundH 1
+    norm_num [sum_range_succ] at hb
+    exact hb
+  have b2 : ‖H 2‖ ≤ 6 := by
+    have hb := boundH 2
+    norm_num [sum_range_succ] at hb
+    exact hb
+  have b3 : ‖H 3‖ ≤ 10 := by
+    have hb := boundH 3
+    norm_num [sum_range_succ] at hb
+    exact hb
+  have hu1 : s-u ≠ 0 := sub_ne_zero.mpr (inv_injective.ne hxy)
+  have hu2 : s-v ≠ 0 := sub_ne_zero.mpr (inv_injective.ne hxt)
+  have hu3 : u-v ≠ 0 := sub_ne_zero.mpr (inv_injective.ne hyt)
+  let L := Q.coeff 3 + Q.coeff 0*H 3 + Q.coeff 1*H 2 + Q.coeff 2*H 1
+  have hz : L * ((s-u)*(s-v)*(u-v)) = 0 := by
+    have e1 : A s = 0 := ev x hx hxr
+    have e2 : A u = 0 := ev y hy hyr
+    have e3 : A v = 0 := ev t ht htr
+    dsimp only [A] at e1 e2 e3
+    simp only [L, H, sum_range_succ, sum_range_zero, zero_add]
+    norm_num1
+    linear_combination (u-v)*e1 - (s-v)*e2 + (s-u)*e3
+  have hL : L = 0 := (mul_eq_zero.mp hz).resolve_right (mul_ne_zero (mul_ne_zero hu1 hu2) hu3)
+  have hid : Q.coeff 3 = -(Q.coeff 0*H 3 + Q.coeff 1*H 2 + Q.coeff 2*H 1) := by
+    dsimp [L] at hL
+    linear_combination hL
+  rw [hid, norm_neg]
+  have hprod (c z : ℂ) (B : ℝ) (h : ‖z‖ ≤ B) : ‖c*z‖ ≤ B * ‖c‖ := by
+    rw [norm_mul, mul_comm B]; gcongr
+  exact bound_add (bound_add (hprod _ _ _ b3) (hprod _ _ _ b2)) (hprod _ _ _ b1)
+
+/-- Letting a regular target tend to zero removes the constant-coefficient contribution. -/
+lemma quintic_third (P : Polynomial ℂ) (hd : P.natDegree = 5) (h0 : P.coeff 0 = 0)
+    (hv : ∀ w : ℂ, {z ∈ Metric.ball (0 : ℂ) 1 | P.eval z = w}.encard ≤ 2) :
+    ‖P.coeff 3‖ ≤ 6*‖P.coeff 1‖ + 3*‖P.coeff 2‖ := by
+  have H : ∀ᶠ w : ℂ in 𝓝[≠] 0,
+      ‖P.coeff 3‖ ≤ 10*‖w‖ + 6*‖P.coeff 1‖ + 3*‖P.coeff 2‖ := by
+    filter_upwards [exterior_triple P hd hv] with w hw
+    obtain ⟨x,y,t,hxy,hxt,hyt,hx,hy,ht,hxr,hyr,htr⟩ := hw
+    simpa [coeff_sub, coeff_C, h0] using third_of_roots (P-C w) (natDegree_sub_C.trans hd)
+      hxy hxt hyt hx hy ht (by simp [hxr]) (by simp [hyr]) (by simp [htr])
+  have hc : Continuous (fun w : ℂ => 10*‖w‖ + 6*‖P.coeff 1‖ + 3*‖P.coeff 2‖) := by fun_prop
+  simpa using le_of_tendsto_of_tendsto tendsto_const_nhds
+    ((hc.tendsto 0).mono_left (nhdsWithin_le_nhds (s := ({0} : Set ℂ)ᶜ))) H
+
+/-- For quintics only the third coefficient with first coefficient strictly larger in norm
+than the second can violate Goodman's bivalent estimates. -/
+theorem quintic_goodman (P : Polynomial ℂ) (n : ℕ) (hd : P.natDegree = 5)
+    (h0 : P.coeff 0 = 0)
+    (hv : ∀ w : ℂ, {z ∈ Metric.ball (0 : ℂ) 1 | P.eval z = w}.encard ≤ 2)
+    (hn : 2 < n) (hcase : n ≠ 3 ∨ ‖P.coeff 1‖ ≤ ‖P.coeff 2‖) :
+    ‖GoodmanConjecture.coeff P.eval n‖ ≤ goodmanBound P.eval 2 n := by
+  by_cases hn' : 5 < n
+  · exact polynomial_bound_of_degree P 2 n le_rfl hn h0 (by exact_mod_cast hv) (Or.inr (hd ▸ hn'))
+  have h3 := quintic_third P hd h0 hv
+  have h4 := penultimate_le_sum P (p := 3) hd (fun w => (hv w).trans (by norm_num))
+  have h5 := leading_le_sum P 2 (by omega) (by exact_mod_cast hv)
+  norm_num [sum_range_succ, hd, h0] at h4 h5
+  have hI : Finset.Icc 1 2 = ({1, 2} : Finset ℕ) := by decide
+  simp only [goodmanBound, taylor_coeff_eval, hI] at ⊢
+  interval_cases n
+  all_goals norm_num [Nat.factorial, Finset.sum_insert, Finset.sum_singleton] at *
+  all_goals linarith [norm_nonneg (P.coeff 1), norm_nonneg (P.coeff 2)]
+
 theorem main : H1 → H2 → OMA.R_GoodmanConjecture_goodman_conjecture_R1.H2 := by
   intro hsections hpoly f p n hp hf hzero hn
   let weight (k : ℕ) : ℝ := (2 * k * (n + p).factorial : ℝ) /
@@ -376,7 +505,15 @@ theorem main : H1 → H2 → OMA.R_GoodmanConjecture_goodman_conjecture_R1.H2 :=
       simp [hc j hj, norm_pow, Complex.norm_real, Real.norm_eq_abs, abs_of_pos hr]
     have polyBound : ‖P.coeff n‖ ≤ ∑ k ∈ Finset.Icc 1 p, weight k * ‖P.coeff k‖ := by
       by_cases hcase : p + 3 ≤ P.natDegree ∧ n ≤ P.natDegree
-      · exact hpoly P p n hp hn hcase.1 hcase.2 hz hv ⟨w, he⟩
+      · by_cases hard : p = 2 → P.natDegree = 5 → n = 3 ∧ ‖P.coeff 2‖ < ‖P.coeff 1‖
+        · exact hpoly P p n hp hn hcase.1 hcase.2 hard hz hv ⟨w, he⟩
+        · push Not at hard
+          obtain ⟨rfl, hd5, hfail⟩ := hard
+          have hsmall : n ≠ 3 ∨ ‖P.coeff 1‖ ≤ ‖P.coeff 2‖ := by
+            by_cases h : n = 3
+            · exact Or.inr (by simpa [h] using hfail)
+            · exact Or.inl h
+          simpa only [goodmanBound, taylor_coeff_eval, weight] using quintic_goodman P n hd5 hz hv hn hsmall
       · simpa only [goodmanBound, taylor_coeff_eval, weight] using
           polynomial_bound_of_degree P p n hp hn hz hv (by omega)
     calc
